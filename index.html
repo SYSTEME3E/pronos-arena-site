@@ -1,27 +1,172 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pronos Arena – Accueil</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div class="w" id="top"></div>
-<main class="w" id="vue"></main>
-<nav class="bas" aria-label="Navigation principale"><div id="nb"></div></nav>
-<div class="toast" id="toast"></div>
-<script src="app.js"></script>
-<script>
-nav("index");$("top").innerHTML=entete();
-function rendre(){
- var av=avant(),dr=direct(),NB=2,plus=av.length>NB,rest=av.length-NB;
- $("vue").innerHTML=pronoHtml()+'<div class="sec"><h2>Avant-<span class="b">match</span></h2>'+(plus?'<a class="b" href="matchs.html" style="font-weight:700;text-decoration:none">Voir plus ›</a>':'')+'</div>'+
- (av.length?'<div class="rail">'+av.slice(0,NB).map(carte).join("")+(plus?'<a class="card" href="matchs.html" style="flex:0 0 58%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;text-decoration:none;color:inherit;font-weight:800"><span class="b" style="font-size:30px;line-height:1">＋</span>Voir plus<small style="color:var(--mute);font-weight:400">'+rest+(rest>1?' autres matchs':' autre match')+'</small></a>':'')+'</div>':'<p class="vide" style="padding:24px 0">Aucun évènement pour le moment.<br>Entre un code dans l’onglet Ticket pour en ajouter.</p>')+
- (dr.length?'<div class="sec"><h2>Matchs <span class="r">EN DIRECT</span></h2></div>'+dr.map(function(m){return '<a class="dir" href="match.html?id='+m.id+'" style="text-decoration:none;color:inherit"><span class="lg" style="background:'+(m.ca||couleur(m.a))+'"></span><span class="nom">'+esc(m.a)+' – '+esc(m.b)+'<br><small style="color:var(--mute);font-weight:400">'+esc(m.l)+'</small></span><span class="live">●</span></a>'}).join(""):"");
- tic()}
-rendre();
-</script>
-</body>
-</html>
+// =====================================================================
+//  PRONOS ARENA : synchronisation avec Highlightly (API Football)
+//  Doc : https://highlightly.net/football-api/documentation/
+//
+//  Appel :  POST /functions/v1/highlightly-sync?mode=ligues      -> liste les championnats (pour trouver les id)
+//           POST /functions/v1/highlightly-sync?mode=import      -> importe matchs + cotes
+//           POST /functions/v1/highlightly-sync?mode=resultats   -> règle les matchs terminés
+//  En-tête obligatoire :  x-cron-secret: <CRON_SECRET>
+//
+//  Secrets à définir :
+//    HIGHLIGHTLY_API_KEY   clé Highlightly (en-tête x-rapidapi-key)
+//    CRON_SECRET           secret partagé avec le cron
+//    HIGHLIGHTLY_LEAGUES   (import) JSON { "<id championnat>": "<nom affiché>" }, ex. {"123":"Ligue 1"}
+//                          -> les id s'obtiennent avec ?mode=ligues
+//    HIGHLIGHTLY_BOOKMAKER_ID  (facultatif) bookmaker préféré ; sinon le premier qui a le 1X2
+//  (SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.)
+//
+//  ATTENTION : l'endpoint /odds n'est pas disponible sur le plan Basic/Free de Highlightly.
+// =====================================================================
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+
+const API = "https://soccer.highlightly.net";
+const JOURS_A_IMPORTER = 2; // aujourd'hui + demain
+const MAX_APPELS = 60; // garde-fou par exécution
+
+let appels = 0;
+let quotaRestant: string | null = null;
+
+async function api(chemin: string, params: Record<string, string | number> = {}) {
+  if (appels >= MAX_APPELS) throw new Error("Garde-fou : trop d'appels API sur cette exécution.");
+  appels++;
+  const url = `${API}${chemin}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`;
+  const r = await fetch(url, { headers: { "x-rapidapi-key": Deno.env.get("HIGHLIGHTLY_API_KEY")! } });
+  quotaRestant = r.headers.get("x-ratelimit-requests-remaining") ?? quotaRestant;
+  if (!r.ok) throw new Error(`Highlightly HTTP ${r.status} sur ${chemin} : ${(await r.text()).slice(0, 200)}`);
+  return await r.json();
+}
+
+// Parcourt toutes les pages (limit/offset) d'un endpoint paginé
+async function liste(chemin: string, params: Record<string, string | number>, taille = 100) {
+  const out: any[] = [];
+  let offset = 0, total = Infinity;
+  while (offset < total) {
+    const j = await api(chemin, { ...params, limit: taille, offset });
+    out.push(...(j.data ?? []));
+    total = j.pagination?.totalCount ?? 0;
+    offset += taille;
+  }
+  return out;
+}
+
+function ligues(): Record<string, string> {
+  try { return JSON.parse(Deno.env.get("HIGHLIGHTLY_LEAGUES") ?? "{}"); } catch { return {}; }
+}
+// On ne garde que les images hébergées par Highlightly (même règle côté base et côté site)
+const logoOk = (u: unknown) =>
+  typeof u === "string" && /^https:\/\/highlightly\.net\/[A-Za-z0-9\/_.-]+$/.test(u) ? u : null;
+const jour = (decalage: number) => new Date(Date.now() + decalage * 864e5).toISOString().slice(0, 10);
+const num = (v: unknown) => { const n = Number(v); return n > 1 ? n : null; };
+
+// Extrait 1X2, les deux équipes marquent et plus/moins 2.5 pour un bookmaker donné
+function cotesDuBookmaker(odds: any[], bookmakerId: number) {
+  const val = (marche: string, nom: string) => {
+    const m = odds.find((o) => o.bookmakerId === bookmakerId && o.market === marche);
+    return num(m?.values?.find((v: any) => v.value === nom)?.odd);
+  };
+  return {
+    q1: val("Full Time Result", "Home"), qx: val("Full Time Result", "Draw"), q2: val("Full Time Result", "Away"),
+    bo: val("Both Teams to Score", "Yes"), bn: val("Both Teams to Score", "No"),
+    po: val("Total Goals 2.5", "Over"), pu: val("Total Goals 2.5", "Under"),
+  };
+}
+function meilleuresCotes(odds: any[]) {
+  const prefere = Number(Deno.env.get("HIGHLIGHTLY_BOOKMAKER_ID") ?? 0);
+  const ids = [...new Set((odds ?? []).map((o) => o.bookmakerId as number))];
+  if (prefere && ids.includes(prefere)) ids.unshift(prefere);
+  for (const id of ids) {
+    const c = cotesDuBookmaker(odds, id);
+    if (c.q1 && c.qx && c.q2) return c;
+  }
+  return null;
+}
+
+async function listerLigues(noms: string[]) {
+  const res: any[] = [];
+  for (const nom of noms) {
+    const j = await api("/leagues", { leagueName: nom, limit: 20 });
+    for (const l of j.data ?? []) res.push({ id: l.id, nom: l.name, pays: l.country?.name, saisons: (l.seasons ?? []).map((s: any) => s.season).slice(-2) });
+  }
+  return { ligues: res };
+}
+
+async function importer(sb: ReturnType<typeof createClient>) {
+  const cfg = ligues();
+  if (!Object.keys(cfg).length) throw new Error("Secret HIGHLIGHTLY_LEAGUES vide : lance d'abord ?mode=ligues pour trouver les id.");
+  const bilan = { importes: 0, sans_cotes: 0, erreurs: [] as string[] };
+  for (let d = 0; d < JOURS_A_IMPORTER; d++) {
+    const date = jour(d);
+    for (const [leagueId, nomLigue] of Object.entries(cfg)) {
+      // Matchs du jour dans ce championnat, on garde ceux qui n'ont pas commencé
+      const ms = await liste("/matches", { leagueId, date });
+      const matchs = new Map<number, any>();
+      for (const m of ms) if (m.state?.description === "Not started") matchs.set(m.id, m);
+      if (!matchs.size) continue;
+
+      // Cotes avant-match du jour pour ce championnat
+      const od = await liste("/odds", { leagueId, date, oddsType: "prematch" }, 50);
+      for (const o of od) {
+        const m = matchs.get(o.matchId);
+        if (!m) continue;
+        const c = meilleuresCotes(o.odds ?? []);
+        if (!c) { bilan.sans_cotes++; continue; }
+        const { error } = await sb.rpc("api_importer_evenement", {
+          p_ref: String(m.id), p_competition: nomLigue,
+          p_equipe1: m.homeTeam.name, p_equipe2: m.awayTeam.name, p_debut: m.date,
+          p_q1: c.q1, p_qx: c.qx, p_q2: c.q2, p_bo: c.bo, p_bn: c.bn, p_po: c.po, p_pu: c.pu,
+          p_logo1: logoOk(m.homeTeam?.logo), p_logo2: logoOk(m.awayTeam?.logo),
+        });
+        if (error) bilan.erreurs.push(`${m.id}: ${error.message}`); else bilan.importes++;
+      }
+    }
+  }
+  return bilan;
+}
+
+const ANNULE = ["Cancelled", "Postponed"];
+// Après prolongations / tirs au but, Highlightly ne donne pas le score à 90 minutes : règlement manuel (admin).
+const MANUEL = ["Finished after extra time", "Finished after penalties", "Awarded"];
+
+async function resultats(sb: ReturnType<typeof createClient>) {
+  const bilan = { regles: 0, annules: 0, a_regler_manuellement: [] as string[], erreurs: [] as string[] };
+  // Matchs encore ouverts, commencés depuis plus de 100 minutes
+  const limite = new Date(Date.now() - 100 * 60000).toISOString();
+  const { data, error } = await sb.from("evenements").select("ref_api, equipe1, equipe2")
+    .eq("statut", "ouvert").lt("debut", limite).not("ref_api", "is", null).limit(40);
+  if (error) throw error;
+  for (const ev of data ?? []) {
+    const ref = String(ev.ref_api);
+    const j = await api(`/matches/${ref}`);
+    const m = Array.isArray(j) ? j[0] : (j.data?.[0] ?? j);
+    const etat = m?.state?.description;
+    if (etat === "Finished") {
+      const [h, a] = String(m.state.score?.current ?? "").split("-").map((x) => parseInt(x.trim(), 10));
+      if (!Number.isInteger(h) || !Number.isInteger(a)) continue;
+      const { error: e } = await sb.rpc("api_resultat_evenement", { p_ref: ref, p_score1: h, p_score2: a });
+      if (e) bilan.erreurs.push(`${ref}: ${e.message}`); else bilan.regles++;
+    } else if (ANNULE.includes(etat)) {
+      const { error: e } = await sb.rpc("api_annuler_evenement", { p_ref: ref });
+      if (e) bilan.erreurs.push(`${ref}: ${e.message}`); else bilan.annules++;
+    } else if (MANUEL.includes(etat)) {
+      bilan.a_regler_manuellement.push(`${ev.equipe1} - ${ev.equipe2} (${etat}, score ${m.state.score?.current})`);
+    }
+  }
+  return bilan;
+}
+
+Deno.serve(async (req) => {
+  if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) {
+    return new Response("Non autorisé", { status: 401 });
+  }
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const mode = new URL(req.url).searchParams.get("mode");
+  try {
+    const bilan = mode === "ligues" ? await listerLigues(["Ligue 1", "Premier League", "La Liga", "UEFA Champions League"])
+      : mode === "import" ? await importer(sb)
+      : mode === "resultats" ? await resultats(sb) : null;
+    if (!bilan) return new Response("mode = ligues, import ou resultats", { status: 400 });
+    return Response.json({ mode, appels_api: appels, quota_restant: quotaRestant, ...bilan });
+  } catch (e) {
+    return Response.json({ mode, appels_api: appels, quota_restant: quotaRestant, erreur: String(e) }, { status: 500 });
+  }
+});
