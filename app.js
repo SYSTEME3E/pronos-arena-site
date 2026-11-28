@@ -19,8 +19,8 @@ var $=function(i){return document.getElementById(i)};
 function pad(n){return String(n).padStart(2,"0")}
 // Les cotes s’affichent en % : 1.5 devient « 1,5 % » (gain = mise + mise x cote / 100).
 function fc(q){return String(+(+q).toFixed(2)).replace(".",",")+" %"}
-// Logos : uniquement des images hébergées par api-sports (même règle que côté serveur).
-function logoSur(u){return typeof u==="string"&&/^https:\/\/media[a-z0-9.-]*\.api-sports\.io\/[A-Za-z0-9\/_.-]+$/.test(u)?u:""}
+// Logos : uniquement des images hébergées par Highlightly (même règle que côté serveur).
+function logoSur(u){return typeof u==="string"&&/^https:\/\/(highlightly\.net|media[a-z0-9.-]*\.api-sports\.io)\/[A-Za-z0-9\/_.-]+$/.test(u)?u:""}
 function ini(t){return t.split(" ").map(function(x){return x[0]}).join("").slice(0,2).toUpperCase()}
 function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(function(){t.style.display="none"},2200)}
 function find(id){return EV.filter(function(m){return m.id==id})[0]}
@@ -320,4 +320,3 @@ function participer(){
 charger();
 setInterval(function(){if(!document.hidden)charger()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)charger()});
-
