@@ -16,7 +16,7 @@
 <script>
 nav("menu");
 function estAdmin(){return !!(sess&&sess.is_admin)}
-var onglet=(location.search.match(/t=(\w+)/)||[])[1]||"accueil",ft="tous",fs="tous",rq="",sup="",fe="ouverts",cfm=null;
+var onglet=(location.search.match(/t=(\w+)/)||[])[1]||"accueil",ft="tous",fs="tous",rq="",sup="",fe="ouverts",cfm=null,edc=0;
 function fm(n){return String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g," ")}
 function somme(l,f){return l.reduce(function(s,x){return s+f(x)},0)}
 function estAdm(c){return !!c.is_admin}
@@ -67,13 +67,20 @@ function carteEvent(m){
  if(!fin&&cfm&&cfm.id===m.id){
   h+='<p class="leg" style="margin:10px 0 6px">'+(cfm.t==="res"?'Confirmer le score final <b>'+cfm.a+' : '+cfm.b+'</b> ? Les tickets seront réglés et les gains crédités.':cfm.t==="ann"?'Annuler cet évènement ? Les sélections sont remboursées (cote 1.00).':'Supprimer cet évènement ?')+'</p>'+
    '<div style="display:flex;gap:8px"><button class="ok" style="width:auto;padding:8px 16px" data-ex="oui" data-e="'+m.id+'">Confirmer</button><button class="tout" data-ex="non" data-e="'+m.id+'">Retour</button></div>'}
+ else if(!fin&&edc===m.id&&!dem){
+  function ci(k,lab,v){return '<label style="flex:1;min-width:0"><small style="display:block">'+lab+'</small><input class="in" id="c'+k+m.id+'" type="text" inputmode="decimal" value="'+(v?esc(String(v)):"")+'" style="margin:0;min-width:0"></label>'}
+  h+='<p class="leg" style="margin:10px 0 6px">Cotes de ce match. Laisse vide un marché que tu ne proposes pas. Elles ne seront plus écrasées par l’API.</p>'+
+   '<div style="display:flex;gap:8px;margin-bottom:8px">'+ci("1","1",q["1"])+ci("x","Nul",q.X)+ci("2","2",q["2"])+'</div>'+
+   '<div style="display:flex;gap:8px;margin-bottom:8px">'+ci("bo","Les 2 marquent : oui",q.bo)+ci("bn","non",q.bn)+'</div>'+
+   '<div style="display:flex;gap:8px;margin-bottom:10px">'+ci("po","+2.5 buts",q.po)+ci("pu","-2.5 buts",q.pu)+'</div>'+
+   '<div style="display:flex;gap:8px"><button class="ok" style="width:auto;padding:8px 16px" data-ex="cotok" data-e="'+m.id+'">Enregistrer</button><button class="tout" data-ex="cotx" data-e="'+m.id+'">Retour</button></div>'}
  else if(!fin){
   if(dem)h+='<small style="display:block;margin:10px 0 4px">Score final</small><div style="display:flex;gap:8px"><input class="in" id="ra'+m.id+'" type="number" min="0" inputmode="numeric" placeholder="'+esc(m.a)+'" style="margin:0;min-width:0"><input class="in" id="rb'+m.id+'" type="number" min="0" inputmode="numeric" placeholder="'+esc(m.b)+'" style="margin:0;min-width:0"><button class="ok" style="width:auto;padding:8px 14px" data-ex="res" data-e="'+m.id+'">Valider</button></div>';
-  h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="tout" data-ex="ann" data-e="'+m.id+'">Annuler l’évènement</button>'+(n?'':'<button class="tout r" data-ex="sup" data-e="'+m.id+'">Supprimer</button>')+'</div>'}
+  h+='<div style="display:flex;gap:8px;margin-top:10px">'+(dem?'':'<button class="tout" data-ex="cot" data-e="'+m.id+'">Modifier les cotes</button>')+'<button class="tout" data-ex="ann" data-e="'+m.id+'">Annuler l’évènement</button>'+(n?'':'<button class="tout r" data-ex="sup" data-e="'+m.id+'">Supprimer</button>')+'</div>'}
  return h+'</article>'}
 function evenementsTab(){
  var l=EV.filter(function(m){return fe==="ouverts"?m.st==="ouvert":m.st!=="ouvert"}).sort(function(x,y){return fe==="ouverts"?x.start-y.start:y.start-x.start});
- return '<p class="leg" style="margin-bottom:8px">Les évènements, leurs cotes et leurs scores arrivent automatiquement depuis l’API. Tu peux corriger un résultat ou annuler un match ici si besoin.</p>'+chipsF([["ouverts","À venir et en cours"],["termines","Terminés"]],fe,"data-fe")+
+ return '<p class="leg" style="margin-bottom:8px">Les évènements, leurs cotes et leurs scores arrivent automatiquement depuis l’API. Tu peux modifier les cotes d’un match avant son coup d’envoi, corriger un résultat ou annuler un match ici si besoin.</p>'+chipsF([["ouverts","À venir et en cours"],["termines","Terminés"]],fe,"data-fe")+
   '<p class="leg" style="margin-bottom:10px">'+l.length+' évènement'+(l.length>1?"s":"")+'</p>'+(l.length?l.map(carteEvent).join(""):'<p class="vide" style="padding:20px 0">Aucun évènement.</p>')}
 function gererEvent(t){
  var fc=t.closest("[data-fe]");if(fc){fe=fc.dataset.fe;cfm=null;rendre();return true}
@@ -83,6 +90,16 @@ function gererEvent(t){
  if(act==="res"){var ra=$("ra"+m.id).value,rb=$("rb"+m.id).value;
   if(ra===""||rb===""||ra<0||rb<0){toast("Saisis le score final des deux équipes.");return true}
   cfm={id:m.id,t:"res",a:Math.floor(+ra),b:Math.floor(+rb)};rendre();return true}
+ if(act==="cot"){edc=m.id;cfm=null;rendre();return true}
+ if(act==="cotx"){edc=0;rendre();return true}
+ if(act==="cotok"){
+  var g=function(k){var v=$("c"+k+m.id).value.trim().replace(",",".");return v===""?null:+v};
+  var c1=g("1"),cx=g("x"),c2=g("2"),bo=g("bo"),bn=g("bn"),po=g("po"),pu=g("pu");
+  if(!(c1>1&&cx>1&&c2>1)){toast("Les cotes 1, Nul et 2 doivent être supérieures à 1.");return true}
+  if((bo===null)!==(bn===null)||(po===null)!==(pu===null)){toast("Renseigne les deux cotes d’un marché, ou aucune.");return true}
+  if((bo!==null&&!(bo>1&&bn>1))||(po!==null&&!(po>1&&pu>1))){toast("Les cotes doivent être supérieures à 1.");return true}
+  edc=0;
+  agir(function(){return rpc("admin_maj_cotes",{p_id:m.id,p_q1:c1,p_qx:cx,p_q2:c2,p_bo:bo,p_bn:bn,p_po:po,p_pu:pu})},"Cotes enregistrées.");return true}
  if(act==="ann"||act==="sup"){cfm={id:m.id,t:act};rendre();return true}
  if(act==="non"){cfm=null;rendre();return true}
  if(act==="oui"&&cfm&&cfm.id===m.id){
