@@ -18,6 +18,64 @@ nav("menu");
 function estAdmin(){return !!(sess&&sess.is_admin)}
 var onglet=(location.search.match(/t=(\w+)/)||[])[1]||"accueil",ft="tous",fs="tous",rq="",sup="",fe="ouverts",cfm=null,edc=0;
 function fm(n){return String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g," ")}
+
+var FD=null,FE="",ficheId=(location.search.match(/[?&]id=([0-9a-f-]{36})/i)||[])[1]||"",nc="",cfc=false,codeOk="";
+var TYPES={recharge:"Recharge",retrait:"Retrait",pari:"Pari",annulation:"Pari annulé",remboursement:"Remboursement",gain:"Gain",bonus:"Bonus de parrainage",pronostic_mise:"Mise pronostic",pronostic_remboursement:"Pronostic remboursé",pronostic_gain:"Gain pronostic"};
+var STAT={valide:"Validée",attente:"En attente",refuse:"Refusée"};
+function fdt(t){return t?new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"—"}
+function lf(l,v){return '<div class="ligne"><span>'+l+'</span><b>'+(v===""||v==null?"—":v)+'</b></div>'}
+function genCode(){var a="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint32Array(10)),x="";for(var i=0;i<10;i++)x+=a[r[i]%a.length];return x}
+function chargerFiche(){
+ if(onglet!=="fiche"||!ficheId)return;
+ rpc("admin_detail_utilisateur",{p_uid:ficheId}).then(function(d){FD=d;FE="";rendre()},function(e){FE=(e&&e.message)||"Erreur.";rendre()})}
+function ouvrirFiche(id){onglet="fiche";ficheId=id;FD=null;FE="";nc="";cfc=false;codeOk="";rendre();window.scrollTo(0,0);chargerFiche()}
+function ficheTab(){
+ var back='<button class="tout" data-ot="comptes" style="margin-bottom:10px">← Comptes</button>';
+ if(!ficheId)return back+'<p class="vide">Aucun compte sélectionné.</p>';
+ if(FE)return back+'<p class="vide">'+esc(FE)+'</p>';
+ if(!FD)return back+'<p class="vide">Chargement…</p>';
+ var p=FD.profil,t=FD.tickets||{},h=back;
+ h+='<div class="fiche"><b>Identité et coordonnées</b>'+
+  lf("Nom d’utilisateur",esc(p.pseudo))+lf("Prénom",esc(p.prenom))+lf("Nom",esc(p.nom))+
+  lf("Téléphone",p.tel?'<a href="tel:'+esc(p.tel)+'" style="color:inherit">'+esc(p.tel)+'</a>':"")+
+  lf("E-mail",p.email?'<a href="mailto:'+esc(p.email)+'" style="color:inherit">'+esc(p.email)+'</a>':"")+
+  lf("Pays",esc(p.pays))+lf("Ville",esc(p.ville))+'</div>';
+ h+='<div class="fiche"><b>Compte</b>'+
+  lf("Statut",(p.bloque?'<span class="r">Bloqué</span>':'<span class="v">Actif</span>')+(p.is_admin?' · Administrateur':""))+
+  lf("Solde",'<span class="j">'+fm(p.solde)+' F</span>')+
+  lf("Identifiant de connexion",esc(FD.identifiant_connexion))+
+  lf("Inscrit le",fdt(p.created_at))+lf("Dernière connexion",fdt(FD.derniere_connexion))+
+  lf("Identifiant du compte",'<small>'+esc(p.id)+'</small>')+'</div>';
+ h+='<div class="fiche"><b>Parrainage</b>'+
+  lf("Son code",esc(p.code_parrainage))+lf("Code utilisé à l’inscription",esc(p.parrain_code))+lf("Parrain",esc(FD.parrain))+
+  lf("Filleuls directs",FD.nb_filleuls)+lf("Bonus gagnés",fm(FD.bonus_parrainage)+" F")+'</div>';
+ h+='<div class="fiche"><b>Paris</b>'+
+  lf("Tickets",t.total||0)+lf("En cours",t.en_cours||0)+lf("Gagnés",t.gagnes||0)+lf("Perdus",t.perdus||0)+
+  lf("Total misé",fm(t.mises)+" F")+lf("Total gagné",fm(t.gains)+" F")+'</div>';
+ // Code de connexion
+ h+='<div class="fiche"><b>Code de connexion</b><small style="display:block;margin-bottom:8px">Le code actuel est chiffré : personne ne peut le relire, mais tu peux en définir un nouveau.</small>';
+ if(p.is_admin){h+='<p class="leg" style="margin:0">Compte administrateur : son code ne peut pas être modifié ici.</p>'}
+ else{
+  if(codeOk)h+='<p class="leg" style="margin:0 0 10px">Code modifié. Transmets-le au joueur, il ne sera plus affiché ensuite : <b class="j">'+esc(codeOk)+'</b> <button class="go" data-f="cpc">Copier</button></p>';
+  if(cfc)h+='<p class="leg" style="margin:0 0 8px">Remplacer le code de <b>'+esc(p.pseudo)+'</b> par <b class="j">'+esc(nc)+'</b> ? Il sera déconnecté de tous ses appareils.</p>'+
+   '<div style="display:flex;gap:8px"><button class="ok" style="width:auto;padding:8px 16px" data-f="codok">Confirmer</button><button class="tout" data-f="codno">Retour</button></div>';
+  else h+='<input class="in" id="nc" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nouveau code (8 caractères minimum)" value="'+esc(nc)+'">'+
+   '<div style="display:flex;gap:8px"><button class="ok" style="width:auto;padding:8px 16px" data-f="cod">Enregistrer le code</button><button class="tout" data-f="gen">Générer</button></div>'}
+ h+='</div>';
+ h+='<div class="fiche"><b>Dépôts et retraits</b>'+((FD.demandes||[]).length?FD.demandes.map(function(d){
+  return '<div class="ligne"><span>'+(d.type==="retrait"?"Retrait":"Recharge")+' · '+esc(STAT[d.statut]||d.statut)+'<br><small>'+fdt(d.created_at)+(d.reseau?' · '+esc(d.reseau):"")+'</small></span><b>'+fm(d.montant)+' F</b></div>'}).join(""):'<p class="leg" style="margin:6px 0 0">Aucune demande.</p>')+'</div>';
+ h+='<div class="fiche"><b>Dernières opérations</b>'+((FD.transactions||[]).length?FD.transactions.map(function(x){
+  return '<div class="ligne"><span>'+esc(TYPES[x.type]||x.type)+'<br><small>'+fdt(x.date)+' · solde '+fm(x.solde_apres)+' F</small></span><b class="'+(x.montant>0?"v":"r")+'">'+(x.montant>0?"+":"−")+fm(Math.abs(x.montant))+' F</b></div>'}).join(""):'<p class="leg" style="margin:6px 0 0">Aucune opération.</p>')+'</div>';
+ return h}
+function gererFiche(t){
+ var b=t.closest("[data-f]");if(!b)return false;var a=b.dataset.f;
+ if(a==="gen"){nc=genCode();var i=$("nc");if(i)i.value=nc;return true}
+ if(a==="cod"){var v=$("nc")?$("nc").value:nc;if(v.length<8){toast("Le code doit faire 8 caractères minimum.");return true}nc=v;cfc=true;rendre();return true}
+ if(a==="codno"){cfc=false;rendre();return true}
+ if(a==="codok"){var c=nc;cfc=false;rendre();
+  rpc("admin_changer_code",{p_uid:ficheId,p_code:c}).then(function(){codeOk=c;nc="";toast("Code de connexion modifié.");rendre()},function(e){toast((e&&e.message)||"Erreur.")});return true}
+ if(a==="cpc"){try{navigator.clipboard.writeText(codeOk)}catch(e){}toast("Code copié.");return true}
+ return false}
 function somme(l,f){return l.reduce(function(s,x){return s+f(x)},0)}
 function estAdm(c){return !!c.is_admin}
 function adminProno(){
@@ -133,6 +191,7 @@ function carteCompte(c){
   '<div class="ligne"><span>Solde</span><b class="j">'+fm(c.solde)+' F</b></div>'+
   (c.tel?'<div class="ligne"><span>Téléphone</span><b>'+esc(c.tel)+'</b></div>':'')+
   (d?'<div class="ligne"><span>Dernier ajustement ('+esc(d.date)+')</span><b class="'+(d.m>0?"j":"r")+'">'+(d.m>0?"+":"−")+fm(Math.abs(d.m))+' F</b></div>':'')+
+  '<div style="margin-top:10px"><button class="tout" data-fiche="'+id+'">Voir la fiche complète</button></div>'+
   (adm?'<p class="leg" style="margin:10px 0 0">Compte administrateur.</p>':
   '<div style="display:flex;gap:8px;margin-top:10px"><input class="in" id="am'+id+'" type="number" inputmode="numeric" min="1" placeholder="Montant (F)" style="margin:0;min-width:0"><button class="tout" data-a="add" data-u="'+id+'">+ Ajouter</button><button class="tout" data-a="sub" data-u="'+id+'">− Retirer</button></div>'+
   '<div style="display:flex;gap:8px;margin-top:10px"><button class="tout" data-a="blk" data-u="'+id+'">'+(c.bloque?"Débloquer":"Bloquer")+'</button>'+
@@ -158,8 +217,8 @@ function reglages(){
   '<div class="pl"><span style="color:var(--txt)">Dépôt minimum</span><span><input class="in" id="md" type="number" inputmode="numeric" min="0" value="'+CONFIG.minDep+'" style="width:100px;margin:0"> F</span></div><button class="ok" id="sl">Enregistrer</button></div>'}
 function rendre(){
  if(!estAdmin()){$("vue").innerHTML=RETOUR+'<p class="vide">Accès réservé à l’administrateur.</p>';return}
- $("vue").innerHTML=RETOUR+'<div class="sec"><h2>'+({accueil:"Tableau de bord",demandes:"Dépôts et retraits",comptes:"Comptes",events:"Évènements",prono:"Pronostic du jour",regl:"Réglages"}[onglet]||"Administration")+'</h2></div>'+
-    (onglet==="accueil"?accueil():onglet==="demandes"?demandesTab():onglet==="comptes"?comptesTab():onglet==="prono"?adminProno():onglet==="events"?evenementsTab():reglages())}
+ $("vue").innerHTML=RETOUR+'<div class="sec"><h2>'+({accueil:"Tableau de bord",demandes:"Dépôts et retraits",comptes:"Comptes",events:"Évènements",prono:"Pronostic du jour",regl:"Réglages",fiche:"Fiche du compte"}[onglet]||"Administration")+'</h2></div>'+
+    (onglet==="accueil"?accueil():onglet==="demandes"?demandesTab():onglet==="comptes"?comptesTab():onglet==="prono"?adminProno():onglet==="events"?evenementsTab():onglet==="fiche"?ficheTab():reglages())}
 function gererCompte(a){
  var act=a.dataset.a,id=a.dataset.u,c=comptes.filter(function(x){return x.id===id})[0];
  if(!c||estAdm(c))return;
@@ -179,6 +238,8 @@ $("vue").onclick=function(ev){
  if(o){onglet=o.dataset.ot;sup="";rendre();return}
  var f=t.closest("[data-ft]");if(f){ft=f.dataset.ft;rendre();return}
  f=t.closest("[data-fs]");if(f){fs=f.dataset.fs;rendre();return}
+ var fb=t.closest("[data-fiche]");if(fb){ouvrirFiche(fb.dataset.fiche);return}
+ if(gererFiche(t))return;
  var ac=t.closest("[data-a]");if(ac){gererCompte(ac);return}
  if(gererEvent(t))return;
  if(gererProno(ev))return;
@@ -193,8 +254,8 @@ $("vue").onclick=function(ev){
   enregCfg(c2,"Réglages du retrait enregistrés.")}
  if(t.closest("#sl")){var lk=$("lk").value.trim();if(lk&&!/^https?:\/\//i.test(lk)){toast("Le lien doit commencer par https://");return}
   var c3=Object.assign({},CONFIG);c3.lien=lk;c3.minDep=Math.max(0,Math.floor(+$("md").value||0));enregCfg(c3,"Réglages de la recharge enregistrés.")}};
-$("vue").oninput=function(ev){if(ev.target.id==="cq"){rq=ev.target.value;$("lc").innerHTML=listeComptes()}};
-rendre();
+$("vue").oninput=function(ev){if(ev.target.id==="nc")nc=ev.target.value;if(ev.target.id==="cq"){rq=ev.target.value;$("lc").innerHTML=listeComptes()}};
+rendre();chargerFiche();
 </script>
 </body>
 </html>
