@@ -60,7 +60,7 @@ function carteEvent(m){
   '<div class="ligne"><span>Coup d’envoi</span><b>'+fdate(m.start)+'</b></div>'+
   '<div class="ligne"><span>Code</span><span><b class="j">'+esc(m.code)+'</b> <button class="go" data-ex="cp" data-e="'+m.id+'">Copier</button></span></div>'+
   '<div class="ligne"><span>Visibilité</span><b>'+(m.pub?"Accueil":"Code seulement")+'</b></div>'+
-  '<div class="ligne"><span>Cotes 1X2</span><b class="j">'+fc(q["1"])+' · '+fc(q.X)+' · '+fc(q["2"])+'</b></div>'+
+  '<div class="ligne"><span>Cotes 1X2</span>'+(q["1"]>1?'<b class="j">'+fc(q["1"])+' · '+fc(q.X)+' · '+fc(q["2"])+'</b>':'<b class="r">À saisir · masqué des joueurs</b>')+'</div>'+
   (q.bo?'<div class="ligne"><span>Les deux marquent</span><b class="j">'+fc(q.bo)+' · '+fc(q.bn)+'</b></div>':'')+
   (q.po?'<div class="ligne"><span>Total 2.5</span><b class="j">'+fc(q.po)+' · '+fc(q.pu)+'</b></div>':'')+
   '<div class="ligne"><span>Sélections jouées</span><b>'+n+'</b></div>';
