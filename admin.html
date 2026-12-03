@@ -38,7 +38,7 @@ function ficheTab(){
  if(FE)return back+'<p class="vide">'+esc(FE)+'</p>';
  if(!FD)return back+'<p class="vide">Chargement…</p>';
  var p=FD.profil,t=FD.tickets||{},h=back;
- h+='<div class="fiche"><b>Identité et coordonnées</b>'+
+ h+='<div class="fiche"><b>Identité et coordonnées</b>'+(p.avatar_v?'<div class="av gd" style="margin:10px auto"><img src="'+urlAvatar(p.id,p.avatar_v)+'" alt=""></div>':"")+
   lf("Nom d’utilisateur",esc(p.pseudo))+lf("Prénom",esc(p.prenom))+lf("Nom",esc(p.nom))+
   lf("Téléphone",p.tel?'<a href="tel:'+esc(p.tel)+'" style="color:inherit">'+esc(p.tel)+'</a>':"")+
   lf("E-mail",p.email?'<a href="mailto:'+esc(p.email)+'" style="color:inherit">'+esc(p.email)+'</a>':"")+
