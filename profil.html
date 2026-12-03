@@ -22,6 +22,9 @@ function L(k,t,v){var e=ed===k;return '<div class="pl"><div><b>'+t+'</b>'+(e?'<i
 function rendre(){
  var s=sess||{};
  $("vue").innerHTML=RETOUR+'<div class="sec"><h2>Mon <span class="j">profil</span></h2></div>'+
+ '<div class="fiche" style="text-align:center"><div class="av gd" style="margin:4px auto 10px">'+avatarHtml()+'</div><b>'+esc(s.pseudo||"")+'</b>'+
+ '<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="go" id="pch">'+(s.avatar?"Changer la photo":"Ajouter une photo")+'</button>'+(s.avatar?'<button class="tout" id="psp">Supprimer</button>':"")+'</div>'+
+ '<input type="file" id="pfi" accept="image/jpeg,image/png,image/webp" hidden><p class="leg" style="margin:8px 0 0">JPG, PNG ou WebP. Ta photo sera recadrée en carré.</p></div>'+
  '<div class="fiche"><small>Compte</small>'+
  '<div class="pl"><b>Numéro de compte</b><span>id. '+String(s.id||"–").slice(0,8)+'</span></div>'+
  '<div class="pl"><div><b>Nom d’utilisateur</b><small>'+(s.pseudo||"–")+'</small></div></div>'+
@@ -29,7 +32,13 @@ function rendre(){
  '<div class="pl"><div><b>Mot de passe</b><small>Géré par le serveur</small></div><button class="go" data-m="mdp">Modifier</button></div>'+
  '<div class="pl"><b>Date d’inscription</b><span>'+(s.date||"–")+'</span></div></div>'+
  '<div class="fiche"><small>Informations personnelles</small>'+L("prenom","Prénom",s.prenom)+L("nom","Nom",s.nom)+L("pays","Pays",s.pays)+L("ville","Ville",s.ville)+'</div>'}
+$("vue").onchange=function(ev){
+ if(ev.target.id!=="pfi"||!ev.target.files[0])return;
+ var f=ev.target.files[0];ev.target.value="";toast("Envoi de la photo…");
+ agir(function(){return envoyerPhoto(f)},"Photo de profil mise à jour.")};
 $("vue").onclick=function(ev){
+ if(ev.target.closest("#pch")){$("pfi").click();return}
+ if(ev.target.closest("#psp")){agir(supprimerPhoto,"Photo supprimée.");return}
  var m=ev.target.closest("[data-m]"),o=ev.target.closest("[data-ok]");
  if(m){if(m.dataset.m==="mdp"){changerMdp();return}ed=m.dataset.m;rendre();var e=$("ev");if(e)e.focus()}
  if(o){var k=o.dataset.ok,v=$("ev").value.trim(),d={email:sess.email,tel:sess.tel,prenom:sess.prenom,nom:sess.nom,pays:sess.pays,ville:sess.ville};d[k]=v;ed="";
