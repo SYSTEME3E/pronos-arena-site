@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#080f2b">
+<title>Sport Bet – Service client</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="w" id="top"></div>
+<main class="w" id="vue"></main>
+<nav class="bas" aria-label="Navigation principale"><div id="nb"></div></nav>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+<script>
+nav("menu");
+function bloc(ico,titre,texte,url,libelle){
+ var ok=/^https:\/\//i.test(url||""),p=plateforme(url);
+ var bouton=ok?'<a class="ok" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none;margin-top:12px;'+(p.n?'background:'+p.c+';color:#fff':'')+'">'+libelle(p.n)+'</a>':
+  '<p class="leg" style="margin:12px 0 0;text-align:center">Bientôt disponible.</p>';
+ return '<div class="fiche"><div style="display:flex;align-items:center;gap:12px"><span class="av" style="width:46px;height:46px;font-size:22px">'+ico+'</span><div><b style="font-size:16px">'+titre+'</b><br><small style="color:var(--mute)">'+texte+'</small></div></div>'+bouton+'</div>'}
+function rendre(){
+ var s=sess||{};
+ $("vue").innerHTML=RETOUR+'<div class="sec"><h2>Service <span class="j">client</span></h2></div>'+
+  '<p class="leg" style="margin:0 0 12px">Une question, un souci avec une recharge ou un retrait ? On est là pour t’aider.</p>'+
+  bloc("💬","Contacter le support","Écris-nous, un conseiller te répond dès que possible.",CONFIG.support,function(n){return n?'Discuter sur '+n:'Ouvrir le chat'})+
+  bloc("👥","Rejoindre la communauté","Annonces, infos et échanges avec les autres joueurs.",CONFIG.groupe,function(n){return n?'Rejoindre le groupe '+n:'Rejoindre le groupe'})+
+  '<div class="fiche"><b>Pour être aidé plus vite</b><small style="display:block;margin:2px 0 8px;color:var(--mute)">Donne ton nom d’utilisateur au support.</small>'+
+  '<div class="pl" style="border:0;padding:0"><b class="j" style="font-size:18px">'+esc(s.pseudo||"–")+'</b><button class="go" id="cp">Copier</button></div></div>'+
+  '<p class="leg" style="text-align:center;margin:6px 0 0">🔒 Ne communique jamais ton mot de passe, même au support.</p>'}
+$("vue").onclick=function(ev){
+ if(ev.target.closest("#cp")){try{navigator.clipboard.writeText((sess||{}).pseudo||"")}catch(e){}toast("Nom d’utilisateur copié.")}};
+rendre();
+</script>
+</body>
+</html>
