@@ -5,7 +5,7 @@ var GARDE=["sbauth","favs","coupon","flash"];
 function ecrire(k,v){if(GARDE.indexOf(k)<0)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 // Efface ce que les anciennes versions avaient enregistré (faux compte admin, soldes, comptes, demandes…).
 (function(){try{Object.keys(localStorage).forEach(function(k){if(GARDE.indexOf(k)<0)localStorage.removeItem(k)})}catch(e){}})();
-var coupon=lire("coupon",{}),favs=lire("favs",{}),hist=lire("hist",[]),sess=lire("sess",null),comptes=lire("comptes",[]),demandes=lire("demandes",[]),bons=lire("bons",[]),pronostic=lire("pronostic",null),parts=lire("parts",[]),EV=lire("events",[]),evcodes=lire("evcodes",[]),CONFIG=lire("config",{p1:10,p2:5,p3:2,pr:5,lien:"",minDep:0,minRet:0,hd:10,hf:18}),solde=0;
+var coupon=lire("coupon",{}),favs=lire("favs",{}),hist=lire("hist",[]),sess=lire("sess",null),comptes=lire("comptes",[]),demandes=lire("demandes",[]),bons=lire("bons",[]),pronostic=lire("pronostic",null),parts=lire("parts",[]),EV=lire("events",[]),evcodes=lire("evcodes",[]),CONFIG=lire("config",{p1:10,p2:5,p3:2,pr:5,lien:"",minDep:0,minRet:0,hd:10,hf:18,groupe:"",support:""}),solde=0;
 if(CONFIG.pr===undefined)CONFIG.pr=5;if(CONFIG.lien===undefined)CONFIG.lien="";if(CONFIG.minDep===undefined)CONFIG.minDep=0;if(CONFIG.minRet===undefined)CONFIG.minRet=0;if(CONFIG.hd===undefined)CONFIG.hd=10;if(CONFIG.hf===undefined)CONFIG.hf=18;
 solde=(sess||{}).solde||0;
 // Un administrateur n’a accès qu’au panneau d’administration : toute autre page le renvoie vers admin.html.
@@ -205,6 +205,12 @@ function sbq(path,opt,anon){
    return r.text().then(function(txt){var j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok)throw new Error(msgErr(j,r.status));return j})})}
 function rpc(nom,args,anon){return sbq("/rest/v1/rpc/"+nom,{method:"POST",body:JSON.stringify(args||{})},anon)}
+// Reconnaît la messagerie d’un lien (pour l’intitulé et la couleur du bouton).
+function plateforme(u){u=String(u||"").toLowerCase();
+ if(/^https:\/\/([a-z0-9-]+\.)*(whatsapp\.com|wa\.me)\//.test(u))return {n:"WhatsApp",c:"#25d366"};
+ if(/^https:\/\/([a-z0-9-]+\.)*(t\.me|telegram\.me|telegram\.org)\//.test(u))return {n:"Telegram",c:"#2aabee"};
+ if(/^https:\/\/([a-z0-9-]+\.)*(m\.me|messenger\.com)\//.test(u))return {n:"Messenger",c:"#0a7cff"};
+ return {n:"",c:"var(--jaune)"}}
 // ===== Photo de profil (Supabase Storage, dossier avatars/<id du joueur>/) =====
 var SVG_AV='<svg width="28" height="28" viewBox="0 0 24 24" fill="#8f9bc4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
 function urlAvatar(id,v){return SB_URL+"/storage/v1/object/public/avatars/"+id+"/avatar.jpg?v="+v}
@@ -297,7 +303,7 @@ function chargerCoeur(){
    code:p.code_parrainage,parrain:p.parrain_code||"",solde:+p.solde||0,bloque:false,is_admin:!!p.is_admin,date:dfr(p.created_at),avatar:+p.avatar_v||0};solde=sess.solde}
   if(sess&&sess.is_admin){RETOUR="";ecrire("sess",sess);gardeAdmin()}
   var g=R[1]&&R[1][0];
-  if(g)CONFIG={p1:+g.p1,p2:+g.p2,p3:+g.p3,pr:+g.retrait_frais_pct,lien:g.lien_paiement||"",minDep:+g.depot_min,minRet:+g.retrait_min,hd:+g.retrait_heure_debut,hf:+g.retrait_heure_fin};
+  if(g)CONFIG={p1:+g.p1,p2:+g.p2,p3:+g.p3,pr:+g.retrait_frais_pct,lien:g.lien_paiement||"",minDep:+g.depot_min,minRet:+g.retrait_min,hd:+g.retrait_heure_debut,hf:+g.retrait_heure_fin,groupe:g.lien_groupe||"",support:g.lien_support||""};
   if(R[2]){EV=R[2].map(evBase);
    Object.keys(coupon).forEach(function(i){if(!ouvert(find(i))||coupon[i].k===undefined)delete coupon[i]});ecrire("coupon",coupon)}
   if(R[3])evcodes=R[3].map(function(x){return x.evenement_id});
