@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pronos Arena – Ticket</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#080f2b">
+<title>Sport Bet – Ticket</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -50,7 +53,7 @@ $("vue").addEventListener("click",function(ev){
  if(id==="pt"){var sl=Object.keys(coupon).map(function(i){return {evenement_id:+i,choix:coupon[i].k}});
   rpc("partager_coupon",{p_selections:sl}).then(function(c){codePart=c;rendre()},function(e){toast(e.message)});return}
  if(id==="cp"){copier(codePart);return}
- if(id==="sh"){var tx="Mon ticket sur Pronos Arena : code "+codePart+" (onglet Ticket > Entrer un code)";
+ if(id==="sh"){var tx="Mon ticket sur Sport Bet : code "+codePart+" (onglet Ticket > Entrer un code)";
   if(navigator.share){navigator.share({text:tx}).catch(function(){})}else copier(codePart);return}
  if(id==="cg"){var c=($("cdi").value||"").trim().toUpperCase();if(!c){toast("Entre un code.");return}
   rpc("charger_evenement",{p_code:c}).then(function(){return charger().then(function(){toast("Évènement ajouté.");rendre()})},function(e){
