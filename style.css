@@ -112,3 +112,12 @@ body:has(nav.bas .nv.bg){padding-top:56px}
 #tir .pan{position:absolute;left:0;top:0;bottom:0;width:80%;max-width:320px;background:var(--bg);border-right:2px solid var(--jaune);padding:16px 14px;transform:translateX(-105%);transition:transform .25s;overflow-y:auto}
 #tir.ouv{pointer-events:auto}#tir.ouv .vo{opacity:1}#tir.ouv .pan{transform:none}
 #tir .th{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:20px}
+
+/* Cartes de match : en direct / terminé / annulé */
+.bdg{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:800;letter-spacing:.6px;white-space:nowrap}
+.bdg.live{background:var(--rouge);color:#fff}
+.bdg.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
+.bdg.fin{background:var(--bg3);color:var(--txt)}
+@keyframes pulse{50%{opacity:.2}}
+.card.live{border-color:var(--rouge);box-shadow:0 0 0 1px var(--rouge) inset}
+.score{font-size:28px;font-weight:800;color:var(--jaune);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:1px}
