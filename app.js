@@ -86,7 +86,7 @@ function tic(){EV.forEach(function(m){var e=document.querySelector('[data-cd="'+
 setInterval(tic,1000);
 
 function entete(){
- return '<div class="prof"><div class="av"><svg width="28" height="28" viewBox="0 0 24 24" fill="#8f9bc4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></div>'+
+ return '<div class="prof"><a class="av" href="profil.html" aria-label="Mon profil" style="text-decoration:none">'+avatarHtml()+'</a>'+
  '<div class="who"><b>'+(sess?sess.pseudo:"Joueur")+'</b><span>Profil personnel</span></div>'+
  '</div>'+
  '<div class="bar"><div class="solde"><span>'+solde+' <span class="j">F</span></span></div><button class="dep" id="dep">+ Recharger</button></div>'+
@@ -205,6 +205,30 @@ function sbq(path,opt,anon){
    return r.text().then(function(txt){var j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok)throw new Error(msgErr(j,r.status));return j})})}
 function rpc(nom,args,anon){return sbq("/rest/v1/rpc/"+nom,{method:"POST",body:JSON.stringify(args||{})},anon)}
+// ===== Photo de profil (Supabase Storage, dossier avatars/<id du joueur>/) =====
+var SVG_AV='<svg width="28" height="28" viewBox="0 0 24 24" fill="#8f9bc4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
+function urlAvatar(id,v){return SB_URL+"/storage/v1/object/public/avatars/"+id+"/avatar.jpg?v="+v}
+function avatarHtml(){return sess&&sess.avatar?'<img src="'+urlAvatar(sess.id,sess.avatar)+'" alt="" onerror="this.outerHTML=SVG_AV">':SVG_AV}
+// Recadre l’image en carré 256 x 256 et la compresse en JPEG (quelques Ko).
+function redimPhoto(f){
+ return new Promise(function(ok,ko){
+  if(!f||!/^image\//.test(f.type))return ko(new Error("Choisis une image (JPG, PNG ou WebP)."));
+  if(f.size>15*1024*1024)return ko(new Error("Image trop lourde (15 Mo maximum)."));
+  var u=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){URL.revokeObjectURL(u);var c=document.createElement("canvas"),T=256;c.width=c.height=T;
+   var s=Math.min(im.width,im.height),x=c.getContext("2d");
+   x.fillStyle="#fff";x.fillRect(0,0,T,T);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,T,T);
+   c.toBlob(function(b){b?ok(b):ko(new Error("Image illisible."))},"image/jpeg",0.85)};
+  im.onerror=function(){URL.revokeObjectURL(u);ko(new Error("Image illisible."))};
+  im.src=u})}
+function envoyerPhoto(f){
+ return redimPhoto(f).then(function(b){return jeton().then(function(t){
+  var h=enteteSb(t);h["Content-Type"]="image/jpeg";h["x-upsert"]="true";
+  return fetch(SB_URL+"/storage/v1/object/avatars/"+AUTH.uid+"/avatar.jpg",{method:"POST",headers:h,body:b})})})
+ .then(function(r){if(!r.ok)throw new Error("Envoi impossible. Réessaie avec une autre image.");return rpc("maj_avatar",{p_actif:true})})}
+function supprimerPhoto(){
+ return jeton().then(function(t){return fetch(SB_URL+"/storage/v1/object/avatars/"+AUTH.uid+"/avatar.jpg",{method:"DELETE",headers:enteteSb(t)})})
+ .then(function(){return rpc("maj_avatar",{p_actif:false})})}
 function lireT(p){return sbq("/rest/v1/"+p)}
 
 function viderCache(){["sess","comptes","hist","demandes","bons","pronostic","parts","events","evcodes","dash","arbre","ro","coupon"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})}
@@ -270,7 +294,7 @@ function chargerCoeur(){
   if(R[0]&&!p){quitter("Compte introuvable.");return}
   if(p&&p.bloque){quitter("Ce compte est bloqué. Contacte l’administrateur.");return}
   if(p){sess={id:p.id,pseudo:p.pseudo,email:p.email||"",tel:p.tel||"",prenom:p.prenom||"",nom:p.nom||"",pays:p.pays||"",ville:p.ville||"",
-   code:p.code_parrainage,parrain:p.parrain_code||"",solde:+p.solde||0,bloque:false,is_admin:!!p.is_admin,date:dfr(p.created_at)};solde=sess.solde}
+   code:p.code_parrainage,parrain:p.parrain_code||"",solde:+p.solde||0,bloque:false,is_admin:!!p.is_admin,date:dfr(p.created_at),avatar:+p.avatar_v||0};solde=sess.solde}
   if(sess&&sess.is_admin){RETOUR="";ecrire("sess",sess);gardeAdmin()}
   var g=R[1]&&R[1][0];
   if(g)CONFIG={p1:+g.p1,p2:+g.p2,p3:+g.p3,pr:+g.retrait_frais_pct,lien:g.lien_paiement||"",minDep:+g.depot_min,minRet:+g.retrait_min,hd:+g.retrait_heure_debut,hf:+g.retrait_heure_fin};
