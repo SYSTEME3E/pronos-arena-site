@@ -28,7 +28,15 @@ function find(id){return EV.filter(function(m){return m.id==id})[0]}
 function ouvert(m){return !!m&&m.st==="ouvert"&&m.start>Date.now()}
 function visibles(){return EV.filter(function(m){return m.st==="ouvert"&&(m.pub||evcodes.indexOf(m.id)>-1)}).sort(function(x,y){return x.start-y.start})}
 function avant(){return visibles().filter(ouvert)}
-function direct(){return visibles().filter(function(m){return m.start<=Date.now()})}
+// État d’un match : avant (paris ouverts), direct (commencé), attente (fini mais score pas encore reçu), fini, annule.
+function etat(m){
+ if(m.st==="annule")return "annule";
+ if(m.st==="clos")return "fini";
+ if(m.start>Date.now())return "avant";
+ return Date.now()-m.start<9e6?"direct":"attente"}   // 2 h 30 après le coup d’envoi
+function direct(){return visibles().filter(function(m){return etat(m)==="direct"})}
+// Matchs terminés (ou annulés) depuis moins de 36 h, les plus récents d’abord.
+function termines(){return EV.filter(function(m){var e=etat(m);return (e==="fini"||e==="annule"||e==="attente")&&(m.pub||evcodes.indexOf(m.id)>-1)&&Date.now()-m.start<36*36e5}).sort(function(x,y){return y.start-x.start})}
 function dcq(a,b){return Math.max(1.05,+(1/(1/a+1/b)*0.93).toFixed(2))}
 // Marchés proposés pour un évènement (selon les cotes saisies par l’admin).
 function marches(m){
@@ -56,9 +64,16 @@ function mesTickets(){return hist.filter(function(t){return sess&&t.uid===sess.i
 function lg(n,c,u){return '<span class="lg" style="background:'+(c||couleur(n))+'">'+ini(n)+(u?'<img class="lgi" src="'+u+'" alt="" onerror="this.remove()">':'')+'</span>'}
 
 function carte(m){
- var h='<div class="card"><div class="lig"><span>'+esc(m.l)+'</span><button class="fav'+(favs[m.id]?" on":"")+'" data-f="'+m.id+'" aria-label="Favori">'+(favs[m.id]?"★":"☆")+'</button></div>'+
- '<a class="vs" href="match.html?id='+m.id+'" data-p="match" data-id="'+m.id+'" style="text-decoration:none;color:inherit"><div class="eq">'+lg(m.a,m.ca,m.la)+'<span>'+esc(m.a)+'</span></div><span class="j">VS</span><div class="eq"><span>'+esc(m.b)+'</span>'+lg(m.b,m.cb,m.lb)+'</div></a>'+
- '<div class="cd"><span data-cd="'+m.id+'"></span><p>'+(ouvert(m)?"Paris d’avant-match":"Match en cours")+'</p></div><div class="t12">1X2</div><div class="cotes">';
+ var e=etat(m),av=e==="avant";
+ var badge=e==="direct"?'<span class="bdg live">EN DIRECT</span>':e==="annule"?'<span class="bdg fin">ANNULÉ</span>':av?'':'<span class="bdg fin">TERMINÉ</span>';
+ var centre=(e==="fini"&&m.res)?'<span class="score">'+esc(m.res.replace("-"," - "))+'</span>':'<span class="j">VS</span>';
+ var eqs='<div class="eq">'+lg(m.a,m.ca,m.la)+'<span>'+esc(m.a)+'</span></div>'+centre+'<div class="eq"><span>'+esc(m.b)+'</span>'+lg(m.b,m.cb,m.lb)+'</div>';
+ var h='<div class="card'+(e==="direct"?" live":"")+'"><div class="lig"><span>'+esc(m.l)+'</span>'+badge+'<button class="fav'+(favs[m.id]?" on":"")+'" data-f="'+m.id+'" aria-label="Favori">'+(favs[m.id]?"★":"☆")+'</button></div>'+
+  (av?'<a class="vs" href="match.html?id='+m.id+'" data-p="match" data-id="'+m.id+'" style="text-decoration:none;color:inherit">'+eqs+'</a>':'<div class="vs">'+eqs+'</div>');
+ if(!av){
+  var note={direct:"Match en cours · les paris sont fermés",fini:m.res?"Score final":"Match terminé",attente:"Match terminé · score bientôt disponible",annule:"Match annulé · mises remboursées"}[e];
+  return h+'<div class="cd"><p>'+note+'</p></div></div>'}
+ h+='<div class="cd"><span data-cd="'+m.id+'"></span><p>Paris d’avant-match</p></div><div class="t12">1X2</div><div class="cotes">';
  [["1","V1"],["X","X"],["2","V2"]].forEach(function(x){
   var on=coupon[m.id]&&coupon[m.id].k===x[0];
   h+='<button class="cote" data-m="'+m.id+'" data-k="'+x[0]+'" data-lb="'+x[1]+'" data-q="'+m.q[x[0]]+'" aria-pressed="'+!!on+'"><span>'+x[1]+'</span><b>'+fc(m.q[x[0]])+'</b></button>'});
