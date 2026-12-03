@@ -217,7 +217,12 @@ function reglages(){
   '<div class="pl"><span style="color:var(--txt)">Ouvert de</span><span><input class="in" id="hd" type="number" inputmode="numeric" min="0" max="23" value="'+CONFIG.hd+'" style="width:64px;margin:0"> h à <input class="in" id="hf" type="number" inputmode="numeric" min="1" max="24" value="'+CONFIG.hf+'" style="width:64px;margin:0"> h</span></div>'+
   '<button class="ok" id="sr" style="margin-top:8px">Enregistrer</button></div>'+
   '<div class="fiche"><b>Recharge</b><small style="display:block;margin-bottom:6px">Lien de paiement ouvert par le bouton « Demande le rechargement »</small><input class="in" id="lk" type="url" inputmode="url" placeholder="https://…" value="'+esc(CONFIG.lien)+'">'+
-  '<div class="pl"><span style="color:var(--txt)">Dépôt minimum</span><span><input class="in" id="md" type="number" inputmode="numeric" min="0" value="'+CONFIG.minDep+'" style="width:100px;margin:0"> F</span></div><button class="ok" id="sl">Enregistrer</button></div>'}
+  '<div class="pl"><span style="color:var(--txt)">Dépôt minimum</span><span><input class="in" id="md" type="number" inputmode="numeric" min="0" value="'+CONFIG.minDep+'" style="width:100px;margin:0"> F</span></div><button class="ok" id="sl">Enregistrer</button></div>'+
+  '<div class="fiche"><b>Service client</b><small style="display:block;margin-bottom:8px">Liens affichés aux joueurs dans Menu › Service client. Laisse un champ vide pour le masquer.</small>'+
+  '<label for="lg" style="display:block;font-size:13px;font-weight:600;margin:6px 0 4px">Groupe WhatsApp ou Telegram</label><input class="in" id="lg" type="url" inputmode="url" placeholder="https://chat.whatsapp.com/… ou https://t.me/…" value="'+esc(CONFIG.groupe||"")+'">'+
+  '<label for="ls" style="display:block;font-size:13px;font-weight:600;margin:6px 0 4px">Support : lien du chat</label><input class="in" id="ls" type="url" inputmode="url" placeholder="https://wa.me/22901… ou https://t.me/ton_support" value="'+esc(CONFIG.support||"")+'">'+
+  '<small style="display:block;margin:0 0 8px">Pour un chat WhatsApp direct : https://wa.me/ suivi du numéro avec l’indicatif, sans « + » ni espaces.</small>'+
+  '<button class="ok" id="sv">Enregistrer</button></div>'}
 function rendre(){
  if(!estAdmin()){$("vue").innerHTML=RETOUR+'<p class="vide">Accès réservé à l’administrateur.</p>';return}
  $("vue").innerHTML=RETOUR+'<div class="sec"><h2>'+({accueil:"Tableau de bord",demandes:"Dépôts et retraits",comptes:"Comptes",events:"Évènements",prono:"Pronostic du jour",regl:"Réglages",fiche:"Fiche du compte"}[onglet]||"Administration")+'</h2></div>'+
@@ -255,6 +260,9 @@ $("vue").onclick=function(ev){
   if(!(hd>=0&&hf<=24&&hd<hf)){toast("Heures invalides : l’ouverture doit être avant la fermeture (de 0 à 24).");return}
   var c2=Object.assign({},CONFIG);c2.pr=Math.min(100,Math.max(0,+$("pr").value||0));c2.minRet=Math.max(0,Math.floor(+$("mr").value||0));c2.hd=hd;c2.hf=hf;
   enregCfg(c2,"Réglages du retrait enregistrés.")}
+ if(t.closest("#sv")){var lg=$("lg").value.trim(),ls=$("ls").value.trim();
+  if((lg&&!/^https:\/\/\S+$/i.test(lg))||(ls&&!/^https:\/\/\S+$/i.test(ls))){toast("Chaque lien doit commencer par https:// (sans espace).");return}
+  agir(function(){return rpc("admin_maj_liens",{p_groupe:lg,p_support:ls})},"Liens du service client enregistrés.");return}
  if(t.closest("#sl")){var lk=$("lk").value.trim();if(lk&&!/^https?:\/\//i.test(lk)){toast("Le lien doit commencer par https://");return}
   var c3=Object.assign({},CONFIG);c3.lien=lk;c3.minDep=Math.max(0,Math.floor(+$("md").value||0));enregCfg(c3,"Réglages de la recharge enregistrés.")}};
 $("vue").oninput=function(ev){if(ev.target.id==="nc")nc=ev.target.value;if(ev.target.id==="cq"){rq=ev.target.value;$("lc").innerHTML=listeComptes()}};
