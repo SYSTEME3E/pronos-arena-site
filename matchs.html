@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pronos Arena – Tous les matchs</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#080f2b">
+<title>Sport Bet – Tous les matchs</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,15 +21,20 @@ var q="";
 // Recherche sans tenir compte des accents ni des majuscules.
 function norm(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
 function liste(){
- var tous=avant(),mots=norm(q).split(/\s+/).filter(Boolean);
- var l=tous.filter(function(m){var c=norm(m.a+" "+m.b+" "+m.l);return mots.every(function(w){return c.indexOf(w)>-1})});
- if(!tous.length)return '<p class="vide" style="padding:24px 0">Aucun évènement pour le moment.</p>';
- if(!l.length)return '<p class="vide" style="padding:24px 0">Aucun match ne correspond à « '+esc(q.trim())+' ».</p>';
- var h='<p class="leg" style="margin:0 0 4px">'+l.length+(l.length>1?' matchs':' match')+'</p>',jour="";
- l.forEach(function(m){
+ var A=avant(),D=direct(),T=termines(),mots=norm(q).split(/\s+/).filter(Boolean);
+ var f=function(l){return l.filter(function(m){var c=norm(m.a+" "+m.b+" "+m.l);return mots.every(function(w){return c.indexOf(w)>-1})})};
+ var a=f(A),d=f(D),t=f(T),n=a.length+d.length;
+ if(!A.length&&!D.length&&!T.length)return '<p class="vide" style="padding:24px 0">Aucun évènement pour le moment.</p>';
+ if(!a.length&&!d.length&&!t.length)return '<p class="vide" style="padding:24px 0">Aucun match ne correspond à « '+esc(q.trim())+' ».</p>';
+ var titre=function(x){return '<h3 style="margin:16px 0 8px;font-size:15px;color:var(--mute);text-transform:capitalize">'+x+'</h3>'};
+ var bloc=function(m){return '<div style="margin-bottom:10px">'+carte(m)+'</div>'};
+ var h='<p class="leg" style="margin:0 0 4px">'+n+(n>1?' matchs':' match')+'</p>',jour="";
+ if(d.length)h+=titre('<span class="r">● En direct</span>')+d.map(bloc).join("");
+ a.forEach(function(m){
   var j=new Date(m.start).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-  if(j!==jour){jour=j;h+='<h3 style="margin:16px 0 8px;font-size:15px;color:var(--mute);text-transform:capitalize">'+esc(j)+'</h3>'}
-  h+='<div style="margin-bottom:10px">'+carte(m)+'</div>'});
+  if(j!==jour){jour=j;h+=titre(esc(j))}
+  h+=bloc(m)});
+ if(t.length)h+=titre('Terminés')+t.map(bloc).join("");
  return h}
 function rendre(){
  $("vue").innerHTML='<a href="index.html" class="tout" style="text-decoration:none;color:inherit;display:inline-block;margin-top:12px">← Accueil</a>'+
