@@ -7,7 +7,9 @@ button:focus-visible{outline:2px solid var(--jaune);outline-offset:2px}
 .r{color:var(--rouge)}.b{color:var(--bleu)}.j{color:var(--jaune)}.v{color:var(--vert)}
 .w{max-width:560px;margin:0 auto;padding:0 14px}
 .prof{display:flex;align-items:center;gap:12px;padding-top:14px}
-.av{width:48px;height:48px;border-radius:50%;background:var(--bg3);display:grid;place-items:center;flex:none}
+.av{width:48px;height:48px;border-radius:50%;background:var(--bg3);display:grid;place-items:center;flex:none;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av.gd{width:104px;height:104px;border:2px solid var(--jaune)}.av.gd svg{width:54px;height:54px}
 .who{flex:1;min-width:0}.who b{display:block;font-size:17px}.who span{color:var(--bleu);font-size:14px}
 .ic{position:relative;background:none;border:0;padding:6px;color:var(--mute)}
 .ic i{position:absolute;top:0;right:0;background:var(--rouge);color:#fff;font:700 11px/1 inherit;font-style:normal;border-radius:99px;padding:3px 5px}
