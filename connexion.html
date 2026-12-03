@@ -3,9 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pronos Arena – Connexion</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#080f2b">
+<title>Sport Bet – Connexion</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>
+.auth{max-width:420px;margin:0 auto;padding:14px 0 30px}
+.auth .logo{display:block;width:230px;max-width:66%;margin:8px auto 6px}
+.auth .slogan{text-align:center;font-weight:800;font-size:21px;margin:8px 0 4px}
+.auth .sous{text-align:center;color:var(--mute);font-size:14px;margin:0 0 14px}
+.auth .pts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.auth .pts span{background:var(--bg2);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:12px;color:var(--mute)}
+.auth .box{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px}
+.auth label{display:block;font-size:13px;font-weight:600;margin:14px 0 5px}
+.auth .box>label:first-child{margin-top:0}
+.auth .in{margin:0}
+.auth .aide{display:block;color:var(--mute);font-size:12px;margin:5px 0 0;font-weight:400}
+.auth .pw{position:relative}.auth .pw .in{padding-right:84px}
+.auth .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mute);font:inherit;font-size:13px;padding:8px}
+.auth .ok{margin-top:18px;font-size:16px}
+.auth .ok[disabled]{opacity:.6}
+.auth .pied{text-align:center;margin:16px 0 0;color:var(--mute);font-size:14px}
+.auth .pied button{background:none;border:0;color:var(--jaune);font:inherit;font-weight:700;padding:0}
+.auth .loi{text-align:center;color:var(--mute);font-size:11px;margin:18px 0 0}
+</style>
 </head>
 <body>
 <div class="w" id="top"></div>
@@ -17,14 +40,36 @@
 var nn=document.querySelector("nav.bas");if(nn)nn.style.display="none";
 if(AUTH)location.href="index.html";
 var mode="in",busy=false,fl=lire("flash",null);if(fl){ecrire("flash",null);setTimeout(function(){toast(fl)},300)}
+function champ(id,lab,ph,aide,extra){
+ return '<label for="'+id+'">'+lab+'</label>'+
+  (id==="f2"?'<div class="pw"><input class="in" id="f2" type="password" placeholder="'+ph+'" '+extra+'><button type="button" data-eye="1">Afficher</button></div>':
+   '<input class="in" id="'+id+'" placeholder="'+ph+'" '+(extra||"")+'>')+(aide?'<span class="aide">'+aide+'</span>':"")}
 function rendre(){
- $("vue").innerHTML='<h1 style="font-size:30px;margin:22px 0 4px">Pronos <span class="j">Arena</span></h1>'+
- '<div class="tabs" style="position:static;margin-bottom:14px"><button class="tab" data-md="in" aria-selected="'+(mode==="in")+'">Connexion</button><button class="tab" data-md="up" aria-selected="'+(mode==="up")+'">Créer un compte</button></div>'+
- (mode==="in"?
-  '<input class="in" id="f1" placeholder="Nom d’utilisateur ou e-mail" autocomplete="username"><input class="in" id="f2" type="password" placeholder="Mot de passe" autocomplete="current-password"><button class="ok" id="go">Se connecter</button>':
-  '<input class="in" id="f1" placeholder="Nom d’utilisateur"><input class="in" id="f3" type="email" placeholder="E-mail (facultatif)"><input class="in" id="f4" type="tel" placeholder="Numéro de téléphone"><input class="in" id="f2" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="new-password"><input class="in" id="f5" placeholder="Code de parrainage (facultatif)" autocapitalize="characters"><button class="ok" id="go">Créer mon compte</button>')}
+ var up=mode==="up";
+ $("vue").innerHTML='<div class="auth"><img class="logo" src="logo.png" alt="Sport Bet">'+
+ '<p class="slogan">Pronostique. Parie. <span class="j">Gagne.</span></p>'+
+ '<p class="sous">'+(up?'Rejoins Sport Bet : l’inscription est gratuite et prend moins d’une minute.':'Content de te revoir ! Connecte-toi pour retrouver ton solde et tes paris.')+'</p>'+
+ '<div class="pts"><span>⚽ Grands championnats</span><span>📊 Cotes à jour</span><span>🔒 Compte protégé</span></div>'+
+ '<div class="tabs" style="position:static;margin-bottom:14px"><button class="tab" data-md="in" aria-selected="'+(!up)+'">Connexion</button><button class="tab" data-md="up" aria-selected="'+up+'">Créer un compte</button></div>'+
+ '<div class="box">'+
+ (up?
+  champ("f1","Nom d’utilisateur","Ex. : Kevin229","Tu t’en serviras pour te connecter (3 caractères minimum).",'autocomplete="username" autocapitalize="off"')+
+  champ("f4","Numéro de téléphone","Ex. : 01 23 45 67 89","Pour tes recharges et retraits.",'type="tel" autocomplete="tel"')+
+  champ("f3","E-mail (facultatif)","ton@email.com","Tu peux le laisser vide.",'type="email" autocomplete="email"')+
+  champ("f2","Mot de passe","8 caractères minimum","Garde-le pour toi : ne le partage avec personne.",'autocomplete="new-password"')+
+  champ("f5","Code de parrainage (facultatif)","Ex. : ERIC608","Un ami t’a invité ? Entre son code pour le remercier.",'autocapitalize="characters"')+
+  '<button class="ok" id="go">Créer mon compte</button>':
+  champ("f1","Nom d’utilisateur ou e-mail","Ton nom d’utilisateur","",'autocomplete="username" autocapitalize="off"')+
+  champ("f2","Mot de passe","Ton mot de passe","",'autocomplete="current-password"')+
+  '<button class="ok" id="go">Se connecter</button>')+
+ '</div>'+
+ '<p class="pied">'+(up?'Déjà inscrit ? <button data-md="in">Connecte-toi</button>':'Pas encore de compte ? <button data-md="up">Crée-le en 1 minute</button>')+'</p>'+
+ '<p class="loi">Réservé aux personnes majeures (18 ans et +). Joue avec modération.</p></div>';
+ if(u0&&$("f1"))$("f1").value=u0}
+var u0="";
 $("vue").onclick=function(ev){
- var m=ev.target.closest("[data-md]");if(m){mode=m.dataset.md;rendre();return}
+ var e=ev.target.closest("[data-eye]");if(e){var p2=$("f2"),vu=p2.type==="password";p2.type=vu?"text":"password";e.textContent=vu?"Masquer":"Afficher";return}
+ var m=ev.target.closest("[data-md]");if(m){u0=$("f1")?$("f1").value:"";mode=m.dataset.md;rendre();return}
  if(!ev.target.closest("#go")||busy)return;
  var u=$("f1").value.trim(),pw=$("f2").value,p;
  if(mode==="in"){
@@ -33,8 +78,9 @@ $("vue").onclick=function(ev){
  }else{
   if(u.length<3||pw.length<8){toast("Nom d’utilisateur (3 caractères) et mot de passe (8 caractères) obligatoires.");return}
   p=creerCompte({pseudo:u,pw:pw,email:$("f3").value.trim(),tel:$("f4").value.trim(),parrain:$("f5").value.trim().toUpperCase()})}
- busy=true;
- p.then(function(){location.href="index.html"},function(e){busy=false;toast((e&&e.message)||"Erreur.")})};
+ busy=true;$("go").disabled=true;
+ p.then(function(){location.href="index.html"},function(e){busy=false;if($("go"))$("go").disabled=false;toast((e&&e.message)||"Erreur.")})};
+$("vue").onkeydown=function(ev){if(ev.key==="Enter"&&ev.target.tagName==="INPUT"&&$("go"))$("go").click()};
 rendre();
 </script>
 </body>
